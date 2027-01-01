@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from datetime import datetime
-from app.models.astrology import CelestialPosition, HouseCusp, Planet
+from app.models.astrology import CelestialPosition, HouseCusp, Planet, ZodiacMode
 from app.models.requests import NatalChartRequest
 
 
@@ -14,7 +14,12 @@ class CalculationProvider(ABC):
         raise NotImplementedError
 
     @abstractmethod
-    def planet_position(self, body: Planet, dt: datetime) -> CelestialPosition:
+    def planet_position(
+        self,
+        body: Planet,
+        dt: datetime,
+        zodiac_mode: ZodiacMode = ZodiacMode.tropical,
+    ) -> CelestialPosition:
         raise NotImplementedError
 
     @abstractmethod

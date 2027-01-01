@@ -18,7 +18,10 @@ def create_natal_chart(request: NatalChartRequest) -> NatalChartResponse:
     provider = get_provider()
     provider_status = provider.status()
     normalized_utc = normalize_birth_datetime(request)
-    positions = [provider.planet_position(body, normalized_utc) for body in request.requestedBodies]
+    positions = [
+        provider.planet_position(body, normalized_utc, request.zodiacMode)
+        for body in request.requestedBodies
+    ]
     seed = positions[0].longitude if positions else 0
     houses, angles, house_warnings = provider.houses(request, seed)
     aspects = calculate_aspects(positions, OrbConfig())
