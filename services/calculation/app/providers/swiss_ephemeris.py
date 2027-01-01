@@ -14,6 +14,7 @@ from app.models.astrology import (
     HouseSystem,
     Planet,
     ProviderMetadata,
+    ZodiacMode,
 )
 from app.models.requests import NatalChartRequest
 from app.providers.base import CalculationProvider
@@ -94,7 +95,12 @@ class SwissEphemerisProvider(CalculationProvider):
             else [],
         }
 
-    def planet_position(self, body: Planet, dt: datetime) -> CelestialPosition:
+    def planet_position(
+        self,
+        body: Planet,
+        dt: datetime,
+        zodiac_mode: ZodiacMode = ZodiacMode.tropical,
+    ) -> CelestialPosition:
         if not self._available or self._swisseph is None:
             raise RuntimeError(self._status_warning)
         swe = self._swisseph
@@ -106,7 +112,11 @@ class SwissEphemerisProvider(CalculationProvider):
             utc.hour + utc.minute / 60 + utc.second / 3600 + utc.microsecond / 3_600_000_000,
         )
         planet_id = getattr(swe, PLANET_TO_SWISS[body])
-        values, _flags = swe.calc_ut(julday, planet_id, self._ephe_flag | swe.FLG_SPEED)
+        flags = self._ephe_flag | swe.FLG_SPEED
+        if zodiac_mode == ZodiacMode.sidereal:
+            swe.set_sid_mode(swe.SIDM_LAHIRI)
+            flags |= swe.FLG_SIDEREAL
+        values, _flags = swe.calc_ut(julday, planet_id, flags)
         longitude, latitude, distance, speed_longitude, speed_latitude, speed_distance = values[:6]
         return CelestialPosition(
             body=body,
@@ -125,7 +135,7 @@ class SwissEphemerisProvider(CalculationProvider):
                 providerVersion=self.provider_version,
                 calculationMode=CalculationMode.swiss,
                 ephemerisSource=self._ephemeris_source,
-                warnings=[],
+                warnings=["Lahiri sidereal ayanamsha applied."] if zodiac_mode == ZodiacMode.sidereal else [],
             ),
         )
 
@@ -152,7 +162,22 @@ class SwissEphemerisProvider(CalculationProvider):
         )
         hsys = HOUSE_SYSTEM_CODES.get(request.houseSystem, b"P")
         try:
-            cusps_raw, ascmc = swe.houses(julday, float(request.latitude), float(request.longitude), hsys)
+            if request.zodiacMode == ZodiacMode.sidereal:
+                swe.set_sid_mode(swe.SIDM_LAHIRI)
+                cusps_raw, ascmc = swe.houses_ex(
+                    julday,
+                    float(request.latitude),
+                    float(request.longitude),
+                    hsys,
+                    swe.FLG_SIDEREAL,
+                )
+            else:
+                cusps_raw, ascmc = swe.houses(
+                    julday,
+                    float(request.latitude),
+                    float(request.longitude),
+                    hsys,
+                )
         except Exception as exc:
             cusps, angles, warnings = calculate_demo_houses(seed_longitude, request.houseSystem, True)
             return cusps, angles, [
@@ -182,7 +207,8 @@ class SwissEphemerisProvider(CalculationProvider):
             descendant=normalize_longitude(asc + 180),
             ic=normalize_longitude(mc + 180),
         )
-        return cusps, angles, [f"{self._ephemeris_source} {request.houseSystem.value} houses."]
+        frame_label = "Lahiri sidereal" if request.zodiacMode == ZodiacMode.sidereal else "tropical"
+        return cusps, angles, [f"{self._ephemeris_source} {frame_label} {request.houseSystem.value} houses."]
 
 
 def swiss_utc(dt: datetime) -> datetime:

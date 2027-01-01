@@ -1,7 +1,7 @@
 from datetime import datetime
 from app.calculations.houses import calculate_demo_houses
 from app.calculations.planets import demo_position
-from app.models.astrology import CalculationMode, CelestialPosition, HouseCusp, Planet
+from app.models.astrology import CalculationMode, CelestialPosition, HouseCusp, Planet, ZodiacMode
 from app.models.requests import NatalChartRequest
 from app.providers.base import CalculationProvider
 
@@ -21,7 +21,12 @@ class DemoProvider(CalculationProvider):
             "warnings": ["Demo provider active. Outputs are deterministic samples, not verified astronomical data."],
         }
 
-    def planet_position(self, body: Planet, dt: datetime) -> CelestialPosition:
+    def planet_position(
+        self,
+        body: Planet,
+        dt: datetime,
+        zodiac_mode: ZodiacMode = ZodiacMode.tropical,
+    ) -> CelestialPosition:
         return demo_position(body, dt, self.provider_id, self.provider_version)
 
     def houses(self, request: NatalChartRequest, seed_longitude: float) -> tuple[list[HouseCusp], object, list[str]]:
